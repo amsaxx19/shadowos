@@ -8,18 +8,41 @@ import CheckoutButton from '@/components/product/checkout-button'
 import Link from 'next/link'
 import { ReviewForm } from '@/components/product/review-form'
 import StickyActionBar from '@/components/product/sticky-action-bar'
+import { isValidUUID } from '@/lib/utils'
 
 export default async function ProductPage({ params }: { params: Promise<{ slug: string }> }) {
     const supabase = createAdminClient()
     const { slug } = await params
 
-    const { data: product, error } = await supabase
-        .from('products')
-        .select('*, users:creator_id(full_name)')
-        .eq('id', slug)
-        .single()
+    // Validate UUID format before querying
+    if (!isValidUUID(slug)) {
+        return (
+            <div className="min-h-screen bg-[#0a0a0a] text-white font-sans flex items-center justify-center">
+                <div className="text-center space-y-4 p-8">
+                    <h1 className="text-4xl font-bold">Produk Tidak Ditemukan</h1>
+                    <p className="text-neutral-400">ID produk tidak valid. Silakan cek kembali URL atau jelajahi produk lain.</p>
+                    <Button asChild className="mt-4">
+                        <Link href="/discover">Jelajahi Produk</Link>
+                    </Button>
+                </div>
+            </div>
+        )
+    }
 
-    if (error || !product) {
+    let product
+    try {
+        const { data, error } = await supabase
+            .from('products')
+            .select('*, users:creator_id(full_name)')
+            .eq('id', slug)
+            .single()
+
+        if (error || !data) {
+            return notFound()
+        }
+        product = data
+    } catch (err) {
+        console.error('Error fetching product:', err)
         return notFound()
     }
 

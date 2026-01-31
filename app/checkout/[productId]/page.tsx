@@ -5,20 +5,44 @@ import { ShieldCheck, Star, Share2, ArrowLeft, ShoppingCart } from "lucide-react
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import Link from 'next/link'
+import { isValidUUID } from '@/lib/utils'
 
 
 export default async function CheckoutPage({ params }: { params: Promise<{ productId: string }> }) {
     const { productId } = await params
+
+    // Validate UUID format before querying
+    if (!isValidUUID(productId)) {
+        return (
+            <div className="min-h-screen bg-background font-sans flex items-center justify-center">
+                <div className="text-center space-y-4 p-8">
+                    <h1 className="text-4xl font-bold text-foreground">Produk Tidak Ditemukan</h1>
+                    <p className="text-muted-foreground">ID produk tidak valid. Silakan cek kembali URL atau jelajahi produk lain.</p>
+                    <Button asChild className="mt-4">
+                        <Link href="/discover">Jelajahi Produk</Link>
+                    </Button>
+                </div>
+            </div>
+        )
+    }
+
     const supabase = await createClient()
 
     // Fetch Product with Creator Details
-    const { data: product } = await supabase
-        .from('products')
-        .select('*, creator:users!creator_id(full_name, email)')
-        .eq('id', productId)
-        .single()
+    let product
+    try {
+        const { data, error } = await supabase
+            .from('products')
+            .select('*, creator:users!creator_id(full_name, email)')
+            .eq('id', productId)
+            .single()
 
-    if (!product) {
+        if (error || !data) {
+            notFound()
+        }
+        product = data
+    } catch (err) {
+        console.error('Error fetching product:', err)
         notFound()
     }
 
